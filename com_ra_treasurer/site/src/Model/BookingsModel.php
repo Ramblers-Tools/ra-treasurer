@@ -6,6 +6,8 @@
  * 20/08/26 CB set state=1
  * 11/10/26 CB future events only, payments required only
  * 02/11/26 CB don't change state when booking is recorded (leave this for the Organiser)
+ * 20/11/26 CB Don't change state when recording payment
+ * 01/12/26 CB correct search fields
  */
 
 namespace Ramblers\Component\Ra_treasurer\Site\Model;
@@ -44,7 +46,7 @@ class BookingsModel extends ListModel {
                 'event_date', 'e.event_date',
                 'title', 'e.title',
                 'created', 'a.created',
-                'member_name', 'p.preferred_name',
+                'p.preferred_name',
                 'num_places', 'a.num_places',
                 'event_id', 'a.event_id',
             );
@@ -151,7 +153,7 @@ class BookingsModel extends ListModel {
                 $query->where('a.id = ' . (int) substr($search, 3));
             } else {
                 $search = $db->Quote('%' . $db->escape($search, true) . '%');
-                $query->where('( a.member_name LIKE ' . $search . '  OR  a.event_name LIKE ' . $search . ' )');
+                $query->where('( p.preferred_name LIKE ' . $search . '  OR  e.title LIKE ' . $search . ' )');
             }
         }
 
@@ -198,7 +200,6 @@ class BookingsModel extends ListModel {
                 ->set($db->quoteName('amount_paid') . ' = ' . $db->quote($amountPaid))
                 ->set($db->quoteName('payment_created_by') . ' = ' . $createdBy)
                 ->set($db->quoteName('payment_created') . ' = ' . $db->quote($created))
-                ->set($db->quoteName('state') . '=1')
                 ->where($db->quoteName('id') . ' = ' . $bookingId)
                 ->where($db->quoteName('amount_paid') . ' IS NULL');
         if (JDEBUG) {
