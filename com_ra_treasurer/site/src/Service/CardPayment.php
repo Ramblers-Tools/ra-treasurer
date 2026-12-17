@@ -85,11 +85,14 @@ final class CardPayment {
         $sql = 'SELECT b.id, b.event_id, b.user_id, b.state, b.num_places, b.amount_paid, b.payment_method, '
                 . 'b.stripe_session_id, b.stripe_payment_intent, '
                 . 'e.title, e.event_date, e.event_time, e.requires_payment, e.card_payment_enabled, e.fee_per_place, '
-                . 'u.email, u.name, p.preferred_name '
+                . 'u.email, u.name, p.preferred_name, '
+                . 'e.notify_organiser, c.email_to AS organiser_contact_email, ou.email AS organiser_user_email '
                 . 'FROM ' . $this->db->quoteName('#__ra_bookings') . ' AS b '
                 . 'INNER JOIN ' . $this->db->quoteName('#__ra_events') . ' AS e ON e.id = b.event_id '
                 . 'LEFT JOIN ' . $this->db->quoteName('#__users') . ' AS u ON u.id = b.user_id '
                 . 'LEFT JOIN ' . $this->db->quoteName('#__ra_profiles') . ' AS p ON p.id = b.user_id '
+                . 'LEFT JOIN ' . $this->db->quoteName('#__contact_details') . ' AS c ON c.id = e.contact_id '
+                . 'LEFT JOIN ' . $this->db->quoteName('#__users') . ' AS ou ON ou.id = c.user_id '
                 . 'WHERE b.id = ' . (int) $bookingId;
         $this->db->setQuery($sql);
         $row = $this->db->loadObject();

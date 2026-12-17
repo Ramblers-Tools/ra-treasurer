@@ -2,6 +2,7 @@
 
 /**
  * 17/12/26 RH created - "payment received" email to the member, for card and bank transfer
+ * 17/12/26 RH blind copy to the organiser when the event has Notify organiser on
  */
 
 namespace Ramblers\Component\Ra_treasurer\Site\Service;
@@ -67,6 +68,12 @@ final class PaymentConfirmation {
         try {
             $mailer = Factory::getMailer();
             $mailer->addRecipient($email, $name);
+
+            $organiser = self::organiserEmail($booking);
+
+            if ($organiser !== '' && strcasecmp($organiser, $email) !== 0) {
+                $mailer->addBcc($organiser);
+            }
             $mailer->setSubject('Payment received: ' . (string) $booking->title);
             $mailer->isHtml(true);
             $mailer->setBody($body);
@@ -78,6 +85,21 @@ final class PaymentConfirmation {
 
             return false;
         }
+    }
+
+    /**
+     * The organiser's address for a blind copy, or '' when the event doesn't ask
+     * to notify them. Their linked user's email, otherwise the contact record's own,
+     * as RA Events does for booking notices.
+     */
+    public static function organiserEmail(object $booking): string {
+        if ((int) ($booking->notify_organiser ?? 0) !== 1) {
+            return '';
+        }
+
+        $userEmail = trim((string) ($booking->organiser_user_email ?? ''));
+
+        return $userEmail !== '' ? $userEmail : trim((string) ($booking->organiser_contact_email ?? ''));
     }
 
 }

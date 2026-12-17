@@ -4,6 +4,7 @@ define('_JEXEC', 1);
 
 require_once dirname(__DIR__) . '/com_ra_treasurer/site/src/Service/StripeSignature.php';
 require_once dirname(__DIR__) . '/com_ra_treasurer/site/src/Service/CardPayment.php';
+require_once dirname(__DIR__) . '/com_ra_treasurer/site/src/Service/PaymentConfirmation.php';
 
 use Ramblers\Component\Ra_treasurer\Site\Service\CardPayment;
 use Ramblers\Component\Ra_treasurer\Site\Service\StripeSignature;
@@ -79,5 +80,14 @@ foreach (['0.00', '0', 0, ''] as $value) {
     check(CardPayment::whyNotPayable($booking, $today) === '', 'A booking with amount_paid = ' . var_export($value, true) . ' should be payable.');
 }
 check(CardPayment::isUnpaid(null) && CardPayment::isUnpaid('0.00') && !CardPayment::isUnpaid('0.01'), 'isUnpaid should treat null and 0.00 as unpaid, and 0.01 as paid.');
+
+// Organiser blind copy: only when the event has Notify organiser on; linked user's email first
+use Ramblers\Component\Ra_treasurer\Site\Service\PaymentConfirmation;
+$org = (object) ['notify_organiser' => '1', 'organiser_user_email' => 'user@example.org', 'organiser_contact_email' => 'contact@example.org'];
+check(PaymentConfirmation::organiserEmail($org) === 'user@example.org', 'The organiser copy should go to their linked user email.');
+$org->organiser_user_email = null;
+check(PaymentConfirmation::organiserEmail($org) === 'contact@example.org', 'Without a linked user, the copy should go to the contact email.');
+$org->notify_organiser = '0';
+check(PaymentConfirmation::organiserEmail($org) === '', 'No copy when Notify organiser is off.');
 
 echo "CardPaymentTest passed\n";
