@@ -87,7 +87,7 @@ class BookingsController extends FormController {
             return;
         }
 
-        $today = Factory::getDate('now', Factory::getConfig()->get('offset'))->format('Y-m-d');
+        $today = Factory::getDate('now', Factory::getConfig()->get('offset'))->format('Y-m-d', true);
 
         try {
             $payment = PaymentInputValidator::validate(

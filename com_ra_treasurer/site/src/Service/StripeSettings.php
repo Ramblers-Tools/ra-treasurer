@@ -32,10 +32,12 @@ final class StripeSettings {
     }
 
     /**
-     * True when card payments are switched on and a usable secret key is set
+     * True when card payments are switched on with a usable secret key and webhook
+     * signing secret: without the webhook, a member who closes the Stripe page
+     * before returning would be charged without the booking being marked paid
      */
     public function isEnabled(): bool {
-        return (int) $this->params->get('stripe_enabled', 0) === 1 && $this->secretKey() !== '';
+        return (int) $this->params->get('stripe_enabled', 0) === 1 && $this->secretKey() !== '' && $this->webhookSecret() !== '';
     }
 
     public function isLive(): bool {

@@ -90,4 +90,16 @@ check(PaymentConfirmation::organiserEmail($org) === 'contact@example.org', 'With
 $org->notify_organiser = '0';
 check(PaymentConfirmation::organiserEmail($org) === '', 'No notice when Notify organiser is off.');
 
+// Only payments started by this site, in its current mode, are settled
+$session = ['id' => 'cs_test_x', 'client_reference_id' => '50', 'metadata' => ['booking_id' => '50', 'site' => 'https://ramblerseastcheshire.org.uk/'], 'livemode' => false, 'currency' => 'gbp'];
+check(CardPayment::foreignSessionReason($session, 'https://www.ramblerseastcheshire.org.uk/', false) === '', 'A session from this site should be accepted (www. ignored).');
+check(CardPayment::foreignSessionReason($session, 'http://localhost:8080/', false) !== '', 'A session started on another copy of the site should be ignored.');
+check(CardPayment::foreignSessionReason($session, 'https://ramblerseastcheshire.org.uk/', true) !== '', 'A test payment should be ignored in live mode.');
+$other = $session; $other['client_reference_id'] = '51';
+check(CardPayment::foreignSessionReason($other, 'https://ramblerseastcheshire.org.uk/', false) !== '', 'Mismatched booking references should be ignored.');
+$other = $session; unset($other['metadata']['booking_id']);
+check(CardPayment::foreignSessionReason($other, 'https://ramblerseastcheshire.org.uk/', false) !== '', 'A session without our booking metadata should be ignored.');
+$booking = clone $payable; $booking->bookable = '0';
+check(CardPayment::whyNotPayable($booking, $today) !== '', 'A booking on an event that is no longer bookable should not be payable.');
+
 echo "CardPaymentTest passed\n";

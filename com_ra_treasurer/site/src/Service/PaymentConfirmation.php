@@ -32,11 +32,6 @@ final class PaymentConfirmation {
      */
     public static function send(object $booking, string $amount, string $method): bool {
         $email = trim((string) ($booking->email ?? ''));
-
-        if ($email === '') {
-            return false;
-        }
-
         $app = Factory::getApplication();
         $siteName = (string) $app->get('sitename');
         $name = trim((string) ($booking->preferred_name ?? '')) !== '' ? (string) $booking->preferred_name : (string) ($booking->name ?? '');
@@ -55,8 +50,15 @@ final class PaymentConfirmation {
         $body .= '<p><b>' . $title . '</b><br>' . $date . ($time !== '' ? ' at ' . htmlspecialchars($time) : '');
         $body .= '<br>' . $places . ($places === 1 ? ' place' : ' places') . '</p>';
 
+        // Only say "fully paid" when the amount covers the fee for every place
+        $expectedPence = (int) round((float) ($booking->fee_per_place ?? 0) * 100) * $places;
+        $paidInFull = $expectedPence > 0 && (int) round((float) $amount * 100) >= $expectedPence;
+
         if ((int) $booking->state === 1) {
-            $body .= '<p>Your booking is confirmed and fully paid.</p>';
+            $body .= $paidInFull || $expectedPence === 0
+                    ? '<p>Your booking is confirmed and fully paid.</p>'
+                    : '<p>Your booking is confirmed. The full amount for your places is £'
+                    . number_format($expectedPence / 100, 2) . '; please contact the organiser about the balance.</p>';
         }
 
         if ($method === 'card') {
@@ -66,18 +68,20 @@ final class PaymentConfirmation {
         $body .= '<p>You can see your booking at any time on <a href="' . htmlspecialchars($link) . '">Manage My Booking</a>.</p>';
         $body .= '<p>' . htmlspecialchars($siteName) . '</p>';
 
-        $sent = self::mail($email, $name, 'Payment received: ' . (string) $booking->title, $body, (int) $booking->id);
+        $sent = $email !== '' && self::mail($email, $name, 'Payment received: ' . (string) $booking->title, $body, (int) $booking->id);
 
         // The organiser gets their own notice rather than a copy of the member's,
         // which reads as if the organiser had paid
         $organiser = self::organiserEmail($booking);
 
-        if ($organiser !== '' && strcasecmp($organiser, $email) !== 0) {
+        if ($organiser !== '' && ($email === '' || strcasecmp($organiser, $email) !== 0)) {
             $notice = '<p>A payment has been recorded for a booking on your event.</p>';
             $notice .= '<p><b>' . htmlspecialchars($name) . '</b> has paid <b>£' . htmlspecialchars($amount) . '</b> ' . $how
                     . ' for ' . $places . ($places === 1 ? ' place' : ' places') . ' on:</p>';
             $notice .= '<p><b>' . $title . '</b><br>' . $date . ($time !== '' ? ' at ' . htmlspecialchars($time) : '') . '</p>';
-            $notice .= '<p>The booking now shows as paid on Show Bookings. ' . htmlspecialchars($name) . ' has been emailed to confirm it.</p>';
+            $notice .= '<p>The booking now shows as paid on Show Bookings. '
+                    . ($sent ? htmlspecialchars($name) . ' has been emailed to confirm it.' : 'The member could not be emailed, so you may want to let them know.')
+                    . '</p>';
             $notice .= '<p>' . htmlspecialchars($siteName) . '</p>';
             self::mail($organiser, '', 'Payment received from ' . $name . ': ' . (string) $booking->title, $notice, (int) $booking->id);
         }

@@ -133,7 +133,7 @@ class PaymentsModel extends ListModel {
         $query->select('p.preferred_name');
         $query->join('INNER', '#__ra_events AS e ON e.id=a.event_id');
         $query->join('LEFT', '#__ra_profiles AS p ON p.id=a.user_id');
-        $query->where('a.amount_paid IS NOT NULL');
+        $query->where('a.amount_paid > 0');
         $query->where('e.api_site_id IS NULL');
         if (!Factory::getApplication()->getIdentity()->authorise('core.edit', 'com_ra_treasurer')) {
             $query->where('a.state = 1');

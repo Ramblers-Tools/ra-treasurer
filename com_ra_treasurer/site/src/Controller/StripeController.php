@@ -39,8 +39,8 @@ class StripeController extends BaseController {
     public function checkout(): void {
         $app = $this->app;
         $user = $app->getIdentity();
-        $bookingId = $this->input->post->getInt('booking_id');
-        $itemId = $this->input->post->getInt('Itemid');
+        $bookingId = (int) $this->input->post->getInt('booking_id', 0);
+        $itemId = (int) $this->input->post->getInt('Itemid', 0);
         $back = $this->bookingUrl($bookingId, $itemId);
 
         if ($user->guest || (int) $user->id < 1) {
@@ -136,7 +136,7 @@ class StripeController extends BaseController {
             $this->log('Stripe checkout failed for booking ' . (int) $booking->id . ': ' . $exception->getMessage(), Log::ERROR);
             $message = 'Sorry, card payment could not be started. Please try again later, or pay by bank transfer.';
             // In test mode, say why, so set-up problems (such as a wrong key) are obvious
-            if (!$settings->isLive()) {
+            if (!$settings->isLive() && $user->authorise('core.manage', 'com_ra_treasurer')) {
                 $message .= ' (Test mode: ' . htmlspecialchars($exception->getMessage()) . ')';
             }
             $app->enqueueMessage($message, 'error');
@@ -155,9 +155,9 @@ class StripeController extends BaseController {
     }
 
     public function success(): void {
-        $bookingId = $this->input->getInt('booking_id');
+        $bookingId = (int) $this->input->getInt('booking_id', 0);
         $sessionId = $this->input->getString('session_id', '');
-        $back = $this->bookingUrl($bookingId, $this->input->getInt('Itemid'));
+        $back = $this->bookingUrl($bookingId, (int) $this->input->getInt('Itemid', 0));
         $settings = StripeSettings::load();
         $recorded = false;
 
@@ -168,8 +168,8 @@ class StripeController extends BaseController {
 
                 if ((string) ($session['client_reference_id'] ?? '') === (string) $bookingId
                         && ($session['payment_status'] ?? '') === 'paid') {
-                    $this->handlePaidSession($session, 'return from Stripe', $settings);
-                    $recorded = true;
+                    $status = $this->handlePaidSession($session, 'return from Stripe', $settings);
+                    $recorded = in_array($status, [CardPayment::RECORDED, CardPayment::DUPLICATE], true);
                 }
             } catch (\Throwable $exception) {
                 $this->log('Stripe success check failed for booking ' . $bookingId . ': ' . $exception->getMessage(), Log::WARNING);
@@ -186,9 +186,9 @@ class StripeController extends BaseController {
     }
 
     public function cancel(): void {
-        $bookingId = $this->input->getInt('booking_id');
+        $bookingId = (int) $this->input->getInt('booking_id', 0);
         $this->app->enqueueMessage('Card payment cancelled. You have not been charged.', 'message');
-        $this->setRedirect($this->bookingUrl($bookingId, $this->input->getInt('Itemid')));
+        $this->setRedirect($this->bookingUrl($bookingId, (int) $this->input->getInt('Itemid', 0)));
     }
 
     public function webhook(): void {
@@ -233,8 +233,21 @@ class StripeController extends BaseController {
         $this->respond(200, 'OK');
     }
 
-    private function handlePaidSession(array $session, string $source, StripeSettings $settings): void {
+    /**
+     * @return  string  A CardPayment status, or '' when the payment isn't for this site
+     */
+    private function handlePaidSession(array $session, string $source, StripeSettings $settings): string {
         $bookingId = (int) ($session['metadata']['booking_id'] ?? $session['client_reference_id'] ?? 0);
+
+        // Only settle payments started by this site, in the mode it is in now. Another
+        // copy of the site (such as a test copy) can share the Stripe account and has
+        // the same booking ids.
+        $reason = CardPayment::foreignSessionReason($session, Uri::root(), $settings->isLive());
+
+        if ($reason !== '') {
+            $this->log('Stripe session ' . ($session['id'] ?? '') . ' ignored (' . $source . '): ' . $reason, Log::WARNING);
+            return '';
+        }
         $sessionId = (string) ($session['id'] ?? '');
         $paymentIntent = $session['payment_intent'] ?? '';
         $paymentIntent = is_array($paymentIntent) ? (string) ($paymentIntent['id'] ?? '') : (string) $paymentIntent;
@@ -249,6 +262,15 @@ class StripeController extends BaseController {
 
             if ($booking !== null) {
                 PaymentConfirmation::send($booking, $amount, 'card');
+
+                $expected = CardPayment::poundsFromPence(CardPayment::unitAmountPence($booking->fee_per_place) * (int) $booking->num_places);
+                if ($expected !== $amount) {
+                    $this->notifyTreasurer($settings, 'Card payment does not match the booking',
+                            "A card payment of £$amount has been recorded for booking $bookingId (" . $booking->title . "),\n"
+                            . "but the booking now comes to £$expected (the places or fee changed after the member started paying).\n"
+                            . "Please check it, and refund or collect the difference.\n\n"
+                            . "Stripe payment: $paymentIntent");
+                }
             }
 
             if ($booking !== null && (int) $booking->state !== 1) {
@@ -268,6 +290,8 @@ class StripeController extends BaseController {
                     . "Please check it in the Stripe dashboard.\n\n"
                     . "Stripe payment: $paymentIntent");
         }
+
+        return $status;
     }
 
     private function notifyTreasurer(StripeSettings $settings, string $subject, string $body): void {
@@ -316,7 +340,7 @@ class StripeController extends BaseController {
     }
 
     private function today(): string {
-        return Factory::getDate('now', $this->app->get('offset'))->format('Y-m-d');
+        return Factory::getDate('now', $this->app->get('offset'))->format('Y-m-d', true);
     }
 
     private function cardPayment(): CardPayment {

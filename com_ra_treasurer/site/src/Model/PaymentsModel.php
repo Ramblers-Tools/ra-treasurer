@@ -138,7 +138,7 @@ class PaymentsModel extends ListModel {
         // Ignore imported Events
         $query->where('e.api_site_id IS NULL');
         // Only show payments that have been made
-        $query->where('a.amount_paid IS NOT NULL');
+        $query->where('a.amount_paid > 0');
 
         if (!Factory::getApplication()->getIdentity()->authorise('core.edit', 'com_ra_treasurer')) {
             $query->where('a.state = 1');
