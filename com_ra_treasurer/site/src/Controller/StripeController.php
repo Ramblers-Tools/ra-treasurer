@@ -132,8 +132,13 @@ class StripeController extends BaseController {
         try {
             $session = $client->createCheckoutSession($params);
         } catch (\Throwable $exception) {
-            Log::add('Stripe checkout failed for booking ' . (int) $booking->id . ': ' . $exception->getMessage(), Log::ERROR, 'com_ra_treasurer');
-            $app->enqueueMessage('Sorry, card payment could not be started. Please try again later, or pay by bank transfer.', 'error');
+            $this->log('Stripe checkout failed for booking ' . (int) $booking->id . ': ' . $exception->getMessage(), Log::ERROR);
+            $message = 'Sorry, card payment could not be started. Please try again later, or pay by bank transfer.';
+            // In test mode, say why, so set-up problems (such as a wrong key) are obvious
+            if (!$settings->isLive()) {
+                $message .= ' (Test mode: ' . htmlspecialchars($exception->getMessage()) . ')';
+            }
+            $app->enqueueMessage($message, 'error');
             $this->setRedirect($back);
             return;
         }
@@ -166,7 +171,7 @@ class StripeController extends BaseController {
                     $recorded = true;
                 }
             } catch (\Throwable $exception) {
-                Log::add('Stripe success check failed for booking ' . $bookingId . ': ' . $exception->getMessage(), Log::WARNING, 'com_ra_treasurer');
+                $this->log('Stripe success check failed for booking ' . $bookingId . ': ' . $exception->getMessage(), Log::WARNING);
             }
         }
 
@@ -197,7 +202,7 @@ class StripeController extends BaseController {
         $header = (string) $this->input->server->getString('HTTP_STRIPE_SIGNATURE', '');
 
         if (!StripeSignature::verify($payload, $header, $secret)) {
-            Log::add('Stripe webhook rejected: bad signature', Log::WARNING, 'com_ra_treasurer');
+            $this->log('Stripe webhook rejected: bad signature', Log::WARNING);
             $this->respond(400, 'Invalid signature');
         }
 
@@ -220,7 +225,7 @@ class StripeController extends BaseController {
             $this->handlePaidSession($session, 'webhook ' . ($event['id'] ?? ''), $settings);
         } catch (\Throwable $exception) {
             // Stripe retries on an error response, so the payment isn't lost
-            Log::add('Stripe webhook failed: ' . $exception->getMessage(), Log::ERROR, 'com_ra_treasurer');
+            $this->log('Stripe webhook failed: ' . $exception->getMessage(), Log::ERROR);
             $this->respond(500, 'Could not record payment');
         }
 
@@ -236,7 +241,7 @@ class StripeController extends BaseController {
         $now = Factory::getDate()->toSql();
 
         $status = $this->cardPayment()->record($bookingId, $amount, $this->today(), $sessionId, $paymentIntent, $now);
-        Log::add('Stripe payment ' . $paymentIntent . ' of £' . $amount . ' for booking ' . $bookingId . ' (' . $source . '): ' . $status, Log::INFO, 'com_ra_treasurer');
+        $this->log('Stripe payment ' . $paymentIntent . ' of £' . $amount . ' for booking ' . $bookingId . ' (' . $source . '): ' . $status, Log::INFO);
 
         if ($status === CardPayment::RECORDED) {
             $booking = $this->cardPayment()->loadBooking($bookingId);
@@ -272,7 +277,7 @@ class StripeController extends BaseController {
             $mailer->isHtml(false);
             $mailer->Send();
         } catch (\Throwable $exception) {
-            Log::add('Could not email treasurer about "' . $subject . '": ' . $exception->getMessage(), Log::ERROR, 'com_ra_treasurer');
+            $this->log('Could not email treasurer about "' . $subject . '": ' . $exception->getMessage(), Log::ERROR);
         }
     }
 
@@ -291,6 +296,18 @@ class StripeController extends BaseController {
 
         return Route::_('index.php?option=com_ra_events&view=managebooking&id=' . $bookingId
                 . ($itemId > 0 ? '&Itemid=' . $itemId : ''), false);
+    }
+
+    /**
+     * Write to administrator/logs/com_ra_treasurer.php
+     */
+    private function log(string $message, int $priority = Log::INFO): void {
+        static $registered = false;
+        if (!$registered) {
+            Log::addLogger(['text_file' => 'com_ra_treasurer.php'], Log::ALL, ['com_ra_treasurer']);
+            $registered = true;
+        }
+        Log::add($message, $priority, 'com_ra_treasurer');
     }
 
     private function today(): string {
