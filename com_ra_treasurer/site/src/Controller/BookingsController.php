@@ -13,6 +13,9 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\Log\Log;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Router\Route;
+use Joomla\Database\DatabaseInterface;
+use Ramblers\Component\Ra_treasurer\Site\Service\CardPayment;
+use Ramblers\Component\Ra_treasurer\Site\Service\PaymentConfirmation;
 use Ramblers\Component\Ra_treasurer\Site\Service\PaymentInputValidator;
 
 /**
@@ -148,6 +151,13 @@ class BookingsController extends FormController {
                         'COM_RA_TREASURER_PAYMENT_SAVED',
                         'Payment recorded successfully.'
                 ), 'success');
+
+        // Let the member know their bank transfer has arrived
+        $booking = (new CardPayment(Factory::getContainer()->get(DatabaseInterface::class)))->loadBooking($bookingId);
+
+        if ($booking !== null && PaymentConfirmation::send($booking, $payment['amount_paid'], 'bank')) {
+            $app->enqueueMessage('The member has been emailed to confirm their payment.', 'message');
+        }
         $this->setRedirect(Route::_($redirect, false));
     }
 

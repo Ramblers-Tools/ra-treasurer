@@ -132,14 +132,14 @@ class BookingsModel extends ListModel {
         $query->select('p.preferred_name');
         $query->join('INNER', '#__ra_events AS e ON e.id=a.event_id');
         $query->join('INNER', '#__ra_profiles AS p ON p.id=a.user_id');
-        $query->where('a.amount_paid IS NULL');
+        $query->where('(a.amount_paid IS NULL OR a.amount_paid <= 0)');
         // Ignore imported Events
         $query->where('e.api_site_id IS NULL');
         // only select bookable events if payments are required
         $query->where('e.bookable="1"');
         $query->where('e.requires_payment="1"');
         // Only show outstanding payments
-        $query->where('a.amount_paid IS NULL');
+        $query->where('(a.amount_paid IS NULL OR a.amount_paid <= 0)');
         if (!Factory::getApplication()->getIdentity()->authorise('core.edit', 'com_ra_treasurer')) {
             $query->where('a.state = 1');
         } else {
@@ -203,7 +203,7 @@ class BookingsModel extends ListModel {
                 ->set($db->quoteName('payment_created_by') . ' = ' . $createdBy)
                 ->set($db->quoteName('payment_created') . ' = ' . $db->quote($created))
                 ->where($db->quoteName('id') . ' = ' . $bookingId)
-                ->where($db->quoteName('amount_paid') . ' IS NULL');
+                ->where('(' . $db->quoteName('amount_paid') . ' IS NULL OR ' . $db->quoteName('amount_paid') . ' <= 0)');
         if (JDEBUG) {
             Factory::getApplication()->enqueueMessage($this->_db->replacePrefix($query), 'message');
         }

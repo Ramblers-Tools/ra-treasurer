@@ -47,7 +47,7 @@ final class CardPayment {
         if ((int) $booking->state !== 1) {
             return 'You can pay once the organiser has confirmed your booking.';
         }
-        if ($booking->amount_paid !== null && $booking->amount_paid !== '') {
+        if (!self::isUnpaid($booking->amount_paid)) {
             return 'This booking has already been paid.';
         }
         if (substr((string) $booking->event_date, 0, 10) < $today) {
@@ -58,6 +58,13 @@ final class CardPayment {
         }
 
         return '';
+    }
+
+    /**
+     * Nothing recorded yet, or recorded as 0.00 (e.g. a payment reset after a refund)
+     */
+    public static function isUnpaid($amountPaid): bool {
+        return $amountPaid === null || $amountPaid === '' || (float) $amountPaid <= 0;
     }
 
     /**
@@ -77,11 +84,12 @@ final class CardPayment {
     public function loadBooking(int $bookingId): ?object {
         $sql = 'SELECT b.id, b.event_id, b.user_id, b.state, b.num_places, b.amount_paid, b.payment_method, '
                 . 'b.stripe_session_id, b.stripe_payment_intent, '
-                . 'e.title, e.event_date, e.requires_payment, e.card_payment_enabled, e.fee_per_place, '
-                . 'u.email, u.name '
+                . 'e.title, e.event_date, e.event_time, e.requires_payment, e.card_payment_enabled, e.fee_per_place, '
+                . 'u.email, u.name, p.preferred_name '
                 . 'FROM ' . $this->db->quoteName('#__ra_bookings') . ' AS b '
                 . 'INNER JOIN ' . $this->db->quoteName('#__ra_events') . ' AS e ON e.id = b.event_id '
                 . 'LEFT JOIN ' . $this->db->quoteName('#__users') . ' AS u ON u.id = b.user_id '
+                . 'LEFT JOIN ' . $this->db->quoteName('#__ra_profiles') . ' AS p ON p.id = b.user_id '
                 . 'WHERE b.id = ' . (int) $bookingId;
         $this->db->setQuery($sql);
         $row = $this->db->loadObject();
@@ -115,7 +123,7 @@ final class CardPayment {
                 // 0 = recorded by the system, not by a person
                 ->set($this->db->quoteName('payment_created_by') . ' = 0')
                 ->where($this->db->quoteName('id') . ' = ' . (int) $bookingId)
-                ->where($this->db->quoteName('amount_paid') . ' IS NULL');
+                ->where('(' . $this->db->quoteName('amount_paid') . ' IS NULL OR ' . $this->db->quoteName('amount_paid') . ' <= 0)');
         $this->db->setQuery($query)->execute();
 
         if ($this->db->getAffectedRows() === 1) {

@@ -72,4 +72,12 @@ foreach ([
     check(CardPayment::whyNotPayable($booking, $today) !== '', "A booking with $field = " . var_export($value, true) . ' should not be payable.');
 }
 
+// A payment reset to 0.00 (e.g. after a refund) counts as unpaid, so the member can pay again
+foreach (['0.00', '0', 0, ''] as $value) {
+    $booking = clone $payable;
+    $booking->amount_paid = $value;
+    check(CardPayment::whyNotPayable($booking, $today) === '', 'A booking with amount_paid = ' . var_export($value, true) . ' should be payable.');
+}
+check(CardPayment::isUnpaid(null) && CardPayment::isUnpaid('0.00') && !CardPayment::isUnpaid('0.01'), 'isUnpaid should treat null and 0.00 as unpaid, and 0.01 as paid.');
+
 echo "CardPaymentTest passed\n";

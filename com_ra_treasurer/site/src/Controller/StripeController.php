@@ -16,6 +16,7 @@ use Joomla\CMS\Router\Route;
 use Joomla\CMS\Uri\Uri;
 use Joomla\Database\DatabaseInterface;
 use Ramblers\Component\Ra_treasurer\Site\Service\CardPayment;
+use Ramblers\Component\Ra_treasurer\Site\Service\PaymentConfirmation;
 use Ramblers\Component\Ra_treasurer\Site\Service\StripeClient;
 use Ramblers\Component\Ra_treasurer\Site\Service\StripeSettings;
 use Ramblers\Component\Ra_treasurer\Site\Service\StripeSignature;
@@ -176,7 +177,7 @@ class StripeController extends BaseController {
         }
 
         if ($recorded) {
-            $this->app->enqueueMessage('Thank you, your payment has been received. Stripe will email you a receipt.', 'success');
+            $this->app->enqueueMessage('Thank you, your payment has been received. We have emailed you a confirmation.', 'success');
         } else {
             $this->app->enqueueMessage('Thank you. Your payment is being processed and will show on your booking shortly.', 'message');
         }
@@ -245,6 +246,10 @@ class StripeController extends BaseController {
 
         if ($status === CardPayment::RECORDED) {
             $booking = $this->cardPayment()->loadBooking($bookingId);
+
+            if ($booking !== null) {
+                PaymentConfirmation::send($booking, $amount, 'card');
+            }
 
             if ($booking !== null && (int) $booking->state !== 1) {
                 $this->notifyTreasurer($settings, 'Card payment for a booking that is not confirmed',
