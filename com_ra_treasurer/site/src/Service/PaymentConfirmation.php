@@ -3,6 +3,7 @@
 /**
  * 17/12/26 RH created - "payment received" email to the member, for card and bank transfer
  * 17/12/26 RH separate notice to the organiser when the event has Notify organiser on
+ * 17/12/26 RH part payments: "fully paid" and the balance use the total paid, not just this payment
  */
 
 namespace Ramblers\Component\Ra_treasurer\Site\Service;
@@ -50,15 +51,24 @@ final class PaymentConfirmation {
         $body .= '<p><b>' . $title . '</b><br>' . $date . ($time !== '' ? ' at ' . htmlspecialchars($time) : '');
         $body .= '<br>' . $places . ($places === 1 ? ' place' : ' places') . '</p>';
 
-        // Only say "fully paid" when the amount covers the fee for every place
+        // Only say "fully paid" when everything paid so far covers the fee for every place.
+        // $booking->amount_paid is the total once recorded (bank transfer); a card
+        // payment is passed in before it is loaded, so use whichever is larger.
         $expectedPence = (int) round((float) ($booking->fee_per_place ?? 0) * 100) * $places;
-        $paidInFull = $expectedPence > 0 && (int) round((float) $amount * 100) >= $expectedPence;
+        $totalPence = max((int) round((float) $amount * 100), (int) round((float) ($booking->amount_paid ?? 0) * 100));
+        $paidInFull = $expectedPence > 0 && $totalPence >= $expectedPence;
+        $balance = $expectedPence > $totalPence ? '£' . number_format(($expectedPence - $totalPence) / 100, 2) : '';
+
+        if ($totalPence > (int) round((float) $amount * 100)) {
+            $body .= '<p>You have now paid £' . number_format($totalPence / 100, 2) . ' in total.</p>';
+        }
 
         if ((int) $booking->state === 1) {
             $body .= $paidInFull || $expectedPence === 0
                     ? '<p>Your booking is confirmed and fully paid.</p>'
                     : '<p>Your booking is confirmed. The full amount for your places is £'
-                    . number_format($expectedPence / 100, 2) . '; please contact the organiser about the balance.</p>';
+                    . number_format($expectedPence / 100, 2) . ', so ' . $balance
+                    . ' is still to pay; please contact the organiser about the balance.</p>';
         }
 
         if ($method === 'card') {
@@ -79,7 +89,9 @@ final class PaymentConfirmation {
             $notice .= '<p><b>' . htmlspecialchars($name) . '</b> has paid <b>£' . htmlspecialchars($amount) . '</b> ' . $how
                     . ' for ' . $places . ($places === 1 ? ' place' : ' places') . ' on:</p>';
             $notice .= '<p><b>' . $title . '</b><br>' . $date . ($time !== '' ? ' at ' . htmlspecialchars($time) : '') . '</p>';
-            $notice .= '<p>The booking now shows as paid on Show Bookings. '
+            $notice .= '<p>The booking now shows as '
+                    . ($paidInFull || $expectedPence === 0 ? 'paid' : 'part paid (' . $balance . ' still to pay)')
+                    . ' on Show Bookings. '
                     . ($sent ? htmlspecialchars($name) . ' has been emailed to confirm it.' : 'The member could not be emailed, so you may want to let them know.')
                     . '</p>';
             $notice .= '<p>' . htmlspecialchars($siteName) . '</p>';
