@@ -2,7 +2,7 @@
 
 /**
  * 17/12/26 RH created - "payment received" email to the member, for card and bank transfer
- * 17/12/26 RH blind copy to the organiser when the event has Notify organiser on
+ * 17/12/26 RH separate notice to the organiser when the event has Notify organiser on
  */
 
 namespace Ramblers\Component\Ra_treasurer\Site\Service;
@@ -16,7 +16,8 @@ use Joomla\CMS\Log\Log;
 use Joomla\CMS\Uri\Uri;
 
 /**
- * Tells a member their payment has been recorded against their booking. Sent once,
+ * Tells a member their payment has been recorded against their booking, and, when
+ * the event has Notify organiser on, sends the organiser a short notice. Sent once,
  * when a payment is first recorded: by the treasurer for a bank transfer, or
  * automatically for a card payment. Corrections made later in the admin aren't emailed.
  */
@@ -65,30 +66,44 @@ final class PaymentConfirmation {
         $body .= '<p>You can see your booking at any time on <a href="' . htmlspecialchars($link) . '">Manage My Booking</a>.</p>';
         $body .= '<p>' . htmlspecialchars($siteName) . '</p>';
 
+        $sent = self::mail($email, $name, 'Payment received: ' . (string) $booking->title, $body, (int) $booking->id);
+
+        // The organiser gets their own notice rather than a copy of the member's,
+        // which reads as if the organiser had paid
+        $organiser = self::organiserEmail($booking);
+
+        if ($organiser !== '' && strcasecmp($organiser, $email) !== 0) {
+            $notice = '<p>A payment has been recorded for a booking on your event.</p>';
+            $notice .= '<p><b>' . htmlspecialchars($name) . '</b> has paid <b>£' . htmlspecialchars($amount) . '</b> ' . $how
+                    . ' for ' . $places . ($places === 1 ? ' place' : ' places') . ' on:</p>';
+            $notice .= '<p><b>' . $title . '</b><br>' . $date . ($time !== '' ? ' at ' . htmlspecialchars($time) : '') . '</p>';
+            $notice .= '<p>The booking now shows as paid on Show Bookings. ' . htmlspecialchars($name) . ' has been emailed to confirm it.</p>';
+            $notice .= '<p>' . htmlspecialchars($siteName) . '</p>';
+            self::mail($organiser, '', 'Payment received from ' . $name . ': ' . (string) $booking->title, $notice, (int) $booking->id);
+        }
+
+        return $sent;
+    }
+
+    private static function mail(string $to, string $toName, string $subject, string $body, int $bookingId): bool {
         try {
             $mailer = Factory::getMailer();
-            $mailer->addRecipient($email, $name);
-
-            $organiser = self::organiserEmail($booking);
-
-            if ($organiser !== '' && strcasecmp($organiser, $email) !== 0) {
-                $mailer->addBcc($organiser);
-            }
-            $mailer->setSubject('Payment received: ' . (string) $booking->title);
+            $mailer->addRecipient($to, $toName);
+            $mailer->setSubject($subject);
             $mailer->isHtml(true);
             $mailer->setBody($body);
 
             return (bool) $mailer->Send();
         } catch (\Throwable $exception) {
             Log::addLogger(['text_file' => 'com_ra_treasurer.php'], Log::ALL, ['com_ra_treasurer']);
-            Log::add('Could not send payment confirmation for booking ' . (int) $booking->id . ': ' . $exception->getMessage(), Log::ERROR, 'com_ra_treasurer');
+            Log::add('Could not send payment email for booking ' . $bookingId . ' to ' . $to . ': ' . $exception->getMessage(), Log::ERROR, 'com_ra_treasurer');
 
             return false;
         }
     }
 
     /**
-     * The organiser's address for a blind copy, or '' when the event doesn't ask
+     * The organiser's address for the payment notice, or '' when the event doesn't ask
      * to notify them. Their linked user's email, otherwise the contact record's own,
      * as RA Events does for booking notices.
      */
