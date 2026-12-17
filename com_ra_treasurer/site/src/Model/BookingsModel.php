@@ -8,6 +8,7 @@
  * 02/11/26 CB don't change state when booking is recorded (leave this for the Organiser)
  * 20/11/26 CB Don't change state when recording payment
  * 01/12/26 CB correct search fields
+ * 17/12/26 RH payments recorded here are bank transfers (card payments are recorded by Stripe)
  */
 
 namespace Ramblers\Component\Ra_treasurer\Site\Model;
@@ -198,6 +199,7 @@ class BookingsModel extends ListModel {
                 ->update($db->quoteName('#__ra_bookings'))
                 ->set($db->quoteName('date_paid') . ' = ' . $db->quote($datePaid))
                 ->set($db->quoteName('amount_paid') . ' = ' . $db->quote($amountPaid))
+                ->set($db->quoteName('payment_method') . ' = ' . $db->quote('bank'))
                 ->set($db->quoteName('payment_created_by') . ' = ' . $createdBy)
                 ->set($db->quoteName('payment_created') . ' = ' . $db->quote($created))
                 ->where($db->quoteName('id') . ' = ' . $bookingId)

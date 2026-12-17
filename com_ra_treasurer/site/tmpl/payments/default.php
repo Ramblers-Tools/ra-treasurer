@@ -62,6 +62,9 @@ echo '<h2>Recent Payments</h2>';
                         <?php echo HTMLHelper::_('searchtools.sort', 'Amount paid', 'a.amount_paid', $listDirn, $listOrder); ?>
                     </th>
                     <th class=''>
+                        <?php echo HTMLHelper::_('searchtools.sort', 'Method', 'a.payment_method', $listDirn, $listOrder); ?>
+                    </th>
+                    <th class=''>
                         <?php echo HTMLHelper::_('searchtools.sort', 'Event date', 'e.event_date', $listDirn, $listOrder); ?>
                     </th>
 
@@ -101,6 +104,7 @@ echo '<h2>Recent Payments</h2>';
                         echo $date > 0 ? HTMLHelper::_('date', $date, Text::_('DATE_FORMAT_LC2')) : '-';
                         echo '</td>';
                         echo '<td>' . $item->amount_paid . '</td>';
+                        echo '<td>' . ($item->payment_method === 'card' ? 'Card' : ($item->payment_method === 'bank' ? 'Bank transfer' : '-')) . '</td>';
                         echo '<td>';
                         $date = $item->event_date;
                         echo $date > 0 ? HTMLHelper::_('date', $date, Text::_('DATE_FORMAT_LC2')) : '-';

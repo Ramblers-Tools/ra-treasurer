@@ -47,6 +47,7 @@ class PaymentsModel extends ListModel {
                 'member_name', 'p.preferred_name',
                 'event_name', 'e.title',
                 'amount_paid', 'a.amount_paid',
+                'payment_method', 'a.payment_method',
                 'event_date', 'e.event_date',
                 'created', 'a.created',
                 'modified', 'a.modified',

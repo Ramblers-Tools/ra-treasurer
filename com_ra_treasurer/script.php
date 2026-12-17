@@ -5,6 +5,7 @@
  * 26/08/26 CB Created
  * 14/11/26 CB Do not abort if information not available for previous installation
  * 24/10/26 CB used SchemaHelper and ToolsHelper for database and UI operations
+ * 17/12/26 RH columns for Stripe card payments
  */
 
 \defined('_JEXEC') or die;
@@ -104,6 +105,16 @@ class Com_Ra_treasurerInstallerScript {
         $this->checkColumn('ra_bookings', 'payment_created_by', 'A', 'INT NULL DEFAULT NULL AFTER payment_created; ');
         $this->checkColumn('ra_bookings', 'payment_modified', 'A', 'DATETIME NULL DEFAULT NULL AFTER payment_created_by; ');
         $this->checkColumn('ra_bookings', 'payment_modified_by', 'A', 'INT NULL DEFAULT NULL AFTER payment_modified; ');
+    }
+
+    private function ensureCardPaymentColumns(): void {
+        // No "AFTER <column>": RA Events may not have created the columns these would follow
+        // RA Events adds the two event columns too (same definition), for its event form
+        $this->checkColumn('ra_events', 'card_payment_enabled', 'A', 'TINYINT NOT NULL DEFAULT 0; ');
+        $this->checkColumn('ra_events', 'fee_per_place', 'A', 'DECIMAL(7,2) NULL DEFAULT NULL; ');
+        $this->checkColumn('ra_bookings', 'payment_method', 'A', 'VARCHAR(10) NULL DEFAULT NULL; ');
+        $this->checkColumn('ra_bookings', 'stripe_session_id', 'A', 'VARCHAR(255) NULL DEFAULT NULL; ');
+        $this->checkColumn('ra_bookings', 'stripe_payment_intent', 'A', 'VARCHAR(255) NULL DEFAULT NULL; ');
     }
 
     private function ensureClaimTypesTable(): void {
@@ -212,6 +223,7 @@ class Com_Ra_treasurerInstallerScript {
          * ADD `payment_modified_by` INT NULL DEFAULT NULL AFTER `payment_modified`;
          */
         $this->ensurePaymentColumns();
+        $this->ensureCardPaymentColumns();
         $this->ensureClaimTypesTable();
         return true;
     }
@@ -347,6 +359,7 @@ class Com_Ra_treasurerInstallerScript {
     public function update($parent): bool {
         echo '<p>Updating RA Treasurer (com_ra_treasurer)</p>';
         $this->ensurePaymentColumns();
+        $this->ensureCardPaymentColumns();
         $this->ensureClaimTypesTable();
         return true;
     }
