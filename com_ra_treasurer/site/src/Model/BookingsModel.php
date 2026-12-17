@@ -8,6 +8,9 @@
  * 02/11/26 CB don't change state when booking is recorded (leave this for the Organiser)
  * 20/11/26 CB Don't change state when recording payment
  * 01/12/26 CB correct search fields
+ * 17/12/26 RH payments recorded here are bank transfers (card payments are recorded by Stripe)
+ * 17/12/26 RH part payments: part-paid bookings stay outstanding with what is still to pay (amount_due);
+ *             recording a payment on one adds it to the amount already paid
  */
 
 namespace Ramblers\Component\Ra_treasurer\Site\Model;
@@ -129,16 +132,18 @@ class BookingsModel extends ListModel {
         $query->from('`#__ra_bookings` AS a');
         $query->select('e.event_date, e.title');
         $query->select('p.preferred_name');
+        // What is still to pay: fee x places less anything paid; blank when the event has no fee set
+        $query->select('e.fee_per_place');
+        $query->select('CASE WHEN e.fee_per_place > 0 THEN ROUND(e.fee_per_place * a.num_places - GREATEST(COALESCE(a.amount_paid, 0), 0), 2) ELSE NULL END AS amount_due');
         $query->join('INNER', '#__ra_events AS e ON e.id=a.event_id');
         $query->join('INNER', '#__ra_profiles AS p ON p.id=a.user_id');
-        $query->where('a.amount_paid IS NULL');
         // Ignore imported Events
         $query->where('e.api_site_id IS NULL');
         // only select bookable events if payments are required
         $query->where('e.bookable="1"');
         $query->where('e.requires_payment="1"');
-        // Only show outstanding payments
-        $query->where('a.amount_paid IS NULL');
+        // Only show outstanding payments: unpaid, or part paid when the event has a fee
+        $query->where('(a.amount_paid IS NULL OR a.amount_paid <= 0 OR (e.fee_per_place > 0 AND a.amount_paid < ROUND(e.fee_per_place * a.num_places, 2)))');
         if (!Factory::getApplication()->getIdentity()->authorise('core.edit', 'com_ra_treasurer')) {
             $query->where('a.state = 1');
         } else {
@@ -194,14 +199,21 @@ class BookingsModel extends ListModel {
             string $created
     ): bool {
         $db = Factory::getContainer()->get(DatabaseInterface::class);
+        // An unpaid booking takes the amount; a part-paid one adds it to what was paid.
+        // A part-paid card booking keeps 'card', so a refund is still made in Stripe.
+        $unpaid = '(b.amount_paid IS NULL OR b.amount_paid <= 0)';
         $query = $db->getQuery(true)
-                ->update($db->quoteName('#__ra_bookings'))
-                ->set($db->quoteName('date_paid') . ' = ' . $db->quote($datePaid))
-                ->set($db->quoteName('amount_paid') . ' = ' . $db->quote($amountPaid))
-                ->set($db->quoteName('payment_created_by') . ' = ' . $createdBy)
-                ->set($db->quoteName('payment_created') . ' = ' . $db->quote($created))
-                ->where($db->quoteName('id') . ' = ' . $bookingId)
-                ->where($db->quoteName('amount_paid') . ' IS NULL');
+                ->update($db->quoteName('#__ra_bookings', 'b'))
+                ->join('INNER', $db->quoteName('#__ra_events', 'e') . ' ON e.id = b.event_id')
+                ->set('b.payment_method = CASE WHEN ' . $unpaid . ' OR b.payment_method IS NULL THEN '
+                        . $db->quote('bank') . ' ELSE b.payment_method END')
+                ->set('b.amount_paid = CASE WHEN ' . $unpaid . ' THEN ' . $db->quote($amountPaid)
+                        . ' ELSE b.amount_paid + ' . $db->quote($amountPaid) . ' END')
+                ->set('b.date_paid = ' . $db->quote($datePaid))
+                ->set('b.payment_created_by = ' . $createdBy)
+                ->set('b.payment_created = ' . $db->quote($created))
+                ->where('b.id = ' . $bookingId)
+                ->where('(' . $unpaid . ' OR (e.fee_per_place > 0 AND b.amount_paid < ROUND(e.fee_per_place * b.num_places, 2)))');
         if (JDEBUG) {
             Factory::getApplication()->enqueueMessage($this->_db->replacePrefix($query), 'message');
         }

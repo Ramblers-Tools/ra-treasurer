@@ -36,6 +36,94 @@
           <option value="1">JYES</option>
         </field>
     </fieldset>
+
+    <fieldset name="stripe" label="Card payments (Stripe)"
+              description="Lets members pay for confirmed bookings by card through this group's own Stripe account. Bank transfer stays available. Organisers turn card payment on for each event.">
+        <field
+            name="stripe_enabled"
+            type="radio"
+            layout="joomla.form.field.radio.switcher"
+            default="0"
+            filter="integer"
+            label="Enable card payments"
+            description="Master switch for this site. When off, no event offers card payment."
+            >
+            <option value="0">JNO</option>
+            <option value="1">JYES</option>
+        </field>
+        <field
+            name="stripe_mode"
+            type="list"
+            default="test"
+            label="Mode"
+            description="Test uses Stripe's test cards and moves no money. Switch to Live only when testing is finished."
+            showon="stripe_enabled:1"
+            >
+            <option value="test">Test</option>
+            <option value="live">Live</option>
+        </field>
+        <field
+            name="stripe_webhook_note"
+            type="note"
+            label="Webhook"
+            description="In the Stripe dashboard (Developers, Webhooks), add an endpoint for this URL, listening for checkout.session.completed and checkout.session.async_payment_succeeded: &lt;br&gt;&lt;code&gt;https://YOUR-SITE/index.php?option=com_ra_treasurer&amp;amp;task=stripe.webhook&lt;/code&gt;&lt;br&gt;Do this once in test mode and once in live mode, and paste each signing secret below."
+            showon="stripe_enabled:1"
+            />
+        <field
+            name="stripe_test_secret_key"
+            type="password"
+            default=""
+            filter="trim"
+            maxlength="512"
+            autocomplete="off"
+            label="Test secret key"
+            description="Starts sk_test_ (or rk_test_ for a restricted key). From the Stripe dashboard, Developers, API keys."
+            showon="stripe_enabled:1[AND]stripe_mode:test"
+            />
+        <field
+            name="stripe_test_webhook_secret"
+            type="password"
+            default=""
+            filter="trim"
+            maxlength="512"
+            autocomplete="off"
+            label="Test webhook signing secret"
+            description="Starts whsec_. Shown on the test webhook endpoint in the Stripe dashboard."
+            showon="stripe_enabled:1[AND]stripe_mode:test"
+            />
+        <field
+            name="stripe_live_secret_key"
+            type="password"
+            default=""
+            filter="trim"
+            maxlength="512"
+            autocomplete="off"
+            label="Live secret key"
+            description="Starts sk_live_ (or rk_live_ for a restricted key)."
+            showon="stripe_enabled:1[AND]stripe_mode:live"
+            />
+        <field
+            name="stripe_live_webhook_secret"
+            type="password"
+            default=""
+            filter="trim"
+            maxlength="512"
+            autocomplete="off"
+            label="Live webhook signing secret"
+            description="Starts whsec_. Shown on the live webhook endpoint in the Stripe dashboard."
+            showon="stripe_enabled:1[AND]stripe_mode:live"
+            />
+        <field
+            name="stripe_notify_email"
+            type="email"
+            default=""
+            filter="string"
+            validate="email"
+            label="Treasurer's email"
+            description="Told when a card payment needs a refund: a booking paid twice, or paid after it was cancelled. Leave blank to use the site's email address."
+            showon="stripe_enabled:1"
+            />
+    </fieldset>
 </config>
 <!--
 ########################################################################################

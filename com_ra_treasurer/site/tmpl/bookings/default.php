@@ -4,6 +4,7 @@
  * 25/08/26 CB changed columns
  * 14/10/26 CB format button as coloured
  * 20/11/26 CB add page title
+ * 17/12/26 RH Still to pay column (part-paid bookings show what has been paid)
  */
 // No direct access
 defined('_JEXEC') or die;
@@ -71,6 +72,9 @@ echo '<h2>Outstanding Payments</h2>';
                     <th class=''>
                         <?php echo HTMLHelper::_('grid.sort', 'Num places', 'a.num_places', $listDirn, $listOrder); ?>
                     </th>
+                    <th class=''>
+                        <?php echo Text::_('Still to pay'); ?>
+                    </th>
                     <?php if ($canRecordPayment || $canEdit || $canDelete): ?>
                         <th class="center">
                             <?php echo Text::_('Action'); ?>
@@ -111,6 +115,16 @@ echo '<h2>Outstanding Payments</h2>';
                         </td>
                         <td>
                             <?php echo $item->num_places; ?>
+                        </td>
+                        <td>
+                            <?php
+                            if ($item->amount_due !== null && $item->amount_due !== '') {
+                                echo '&pound;' . number_format((float) $item->amount_due, 2);
+                            }
+                            if ((float) $item->amount_paid > 0) {
+                                echo '<br><small>&pound;' . number_format((float) $item->amount_paid, 2) . ' paid so far</small>';
+                            }
+                            ?>
                         </td>
                         <?php if ($canRecordPayment || $canEdit || $canDelete): ?>
                             <td class="center">

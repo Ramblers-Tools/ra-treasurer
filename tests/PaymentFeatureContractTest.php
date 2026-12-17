@@ -5,7 +5,9 @@ $controller = file_get_contents($root . '/com_ra_treasurer/site/src/Controller/B
 $model = file_get_contents($root . '/com_ra_treasurer/site/src/Model/BookingsModel.php');
 $paymentsModel = file_get_contents($root . '/com_ra_treasurer/site/src/Model/PaymentsModel.php');
 $template = file_get_contents($root . '/com_ra_treasurer/site/tmpl/bookings/default.php');
-$installSql = file_get_contents($root . '/com_ra_treasurer/administrator/sql/install.mysql.utf8.sql');
+// The install SQL was removed in fe05601 (columns are added by script.php); its checks are skipped when absent
+$installSqlPath = $root . '/com_ra_treasurer/administrator/sql/install.mysql.utf8.sql';
+$installSql = is_file($installSqlPath) ? file_get_contents($installSqlPath) : null;
 $adminModel = file_get_contents($root . '/com_ra_treasurer/administrator/src/Model/PaymentModel.php');
 $adminTable = file_get_contents($root . '/com_ra_treasurer/administrator/src/Table/PaymentTable.php');
 $adminView = file_get_contents($root . '/com_ra_treasurer/administrator/src/View/Payment/HtmlView.php');
@@ -22,17 +24,21 @@ if ($loginCheck === false || $permissionCheck === false || $tokenCheck === false
 }
 
 foreach (['date_paid', 'amount_paid', 'payment_created_by', 'payment_created'] as $field) {
-    if (strpos($model, "quoteName('" . $field . "')") === false) {
+    // 17/12/26 RH the update joins the event (part payments), so columns are b.<field>
+    if (strpos($model, "'b." . $field . " = ") === false) {
         throw new RuntimeException('Payment persistence is missing ' . $field . '.');
     }
 }
 
-if (strpos($model, "quoteName('amount_paid') . ' IS NULL'") === false) {
+// Outstanding: unpaid, or part paid against the event's fee
+if (strpos($model, "(b.amount_paid IS NULL OR b.amount_paid <= 0)") === false
+    || strpos($model, "b.amount_paid < ROUND(e.fee_per_place * b.num_places, 2)") === false) {
     throw new RuntimeException('Payment update must be restricted to outstanding bookings.');
 }
 
-if (strpos($model, "a.amount_paid IS NULL") === false
-    || strpos($paymentsModel, "a.amount_paid IS NOT NULL") === false) {
+// 0.00 counts as unpaid (a refunded payment set back to zero)
+if (strpos($model, "a.amount_paid IS NULL OR a.amount_paid <= 0") === false
+    || strpos($paymentsModel, "a.amount_paid > 0") === false) {
     throw new RuntimeException('Outstanding/payment list filters are incorrect.');
 }
 
@@ -42,12 +48,12 @@ foreach (['recordPaymentModal', 'date_paid', 'amount_paid', 'bookings.recordPaym
     }
 }
 
-if (!preg_match('/`payment_created`\s+DATETIME/i', $installSql)) {
+if ($installSql !== null && !preg_match('/`payment_created`\s+DATETIME/i', $installSql)) {
     throw new RuntimeException('payment_created must be a DATETIME column.');
 }
 
 foreach (['payment_modified', 'payment_modified_by'] as $field) {
-    if (strpos($installSql, '`' . $field . '`') === false
+    if (($installSql !== null && strpos($installSql, '`' . $field . '`') === false)
         || strpos($adminTable, '$this->' . $field . ' = ') === false) {
         throw new RuntimeException('Administrator payment saves must maintain ' . $field . '.');
     }

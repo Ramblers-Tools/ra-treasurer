@@ -55,6 +55,9 @@ $listDirn = $this->state->get('list.direction');
                                 <?php echo HTMLHelper::_('grid.sort', 'Amount paid', 'a.amount_paid', $listDirn, $listOrder); ?>
                             </th>
                             <th class=''>
+                                <?php echo HTMLHelper::_('grid.sort', 'Method', 'a.payment_method', $listDirn, $listOrder); ?>
+                            </th>
+                            <th class=''>
                                 <?php echo HTMLHelper::_('grid.sort', 'Event date', 'e.event_date', $listDirn, $listOrder); ?>
                             </th>
 
@@ -101,6 +104,7 @@ $listDirn = $this->state->get('list.direction');
                                     echo $this->escape($item->amount_paid);
                                 }
                                 echo '</td>';
+                                echo '<td>' . ($item->payment_method === 'card' ? 'Card' : ($item->payment_method === 'bank' ? 'Bank transfer' : '-')) . '</td>';
                                 echo '<td>';
                                 $date = $item->event_date;
                                 echo $date > 0 ? HTMLHelper::_('date', $date, Text::_('DATE_FORMAT_LC1')) : '-';
