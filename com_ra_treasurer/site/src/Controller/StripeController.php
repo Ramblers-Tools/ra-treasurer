@@ -261,13 +261,13 @@ class StripeController extends BaseController {
     }
 
     private function notifyTreasurer(StripeSettings $settings, string $subject, string $body): void {
-        $config = Factory::getApplication()->getConfig();
-        $to = $settings->notifyEmail() !== '' ? $settings->notifyEmail() : (string) $config->get('mailfrom');
+        $app = $this->app;
+        $to = $settings->notifyEmail() !== '' ? $settings->notifyEmail() : (string) $app->get('mailfrom');
 
         try {
             $mailer = Factory::getMailer();
             $mailer->addRecipient($to);
-            $mailer->setSubject($config->get('sitename') . ': ' . $subject);
+            $mailer->setSubject($app->get('sitename') . ': ' . $subject);
             $mailer->setBody($body);
             $mailer->isHtml(false);
             $mailer->Send();
@@ -294,7 +294,7 @@ class StripeController extends BaseController {
     }
 
     private function today(): string {
-        return Factory::getDate('now', $this->app->getConfig()->get('offset'))->format('Y-m-d');
+        return Factory::getDate('now', $this->app->get('offset'))->format('Y-m-d');
     }
 
     private function cardPayment(): CardPayment {
