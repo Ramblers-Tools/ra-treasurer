@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <config>
-    
-
-    <fieldset name="permissions" description="JCONFIG_PERMISSIONS_DESC" label="JCONFIG_PERMISSIONS_LABEL">
-        <field name="rules" type="rules" component="com_ra_treasurer" class="inputbox" filter="rules" validate="rules" label="JCONFIG_PERMISSIONS_LABEL" section="component" />
-	</fieldset>
 
     <fieldset name="component">
         <field
@@ -38,6 +33,7 @@
     </fieldset>
 
     <fieldset name="stripe" label="Card payments (Stripe)"
+              addfieldprefix="Ramblers\Component\Ra_treasurer\Administrator\Field"
               description="Lets members pay for confirmed bookings by card through this group's own Stripe account. Bank transfer stays available. Organisers turn card payment on for each event.">
         <field
             name="stripe_enabled"
@@ -64,9 +60,8 @@
         </field>
         <field
             name="stripe_webhook_note"
-            type="note"
+            type="stripewebhook"
             label="Webhook"
-            description="In the Stripe dashboard (Developers, Webhooks), add an endpoint for this URL, listening for checkout.session.completed and checkout.session.async_payment_succeeded: &lt;br&gt;&lt;code&gt;https://YOUR-SITE/index.php?option=com_ra_treasurer&amp;amp;task=stripe.webhook&lt;/code&gt;&lt;br&gt;Do this once in test mode and once in live mode, and paste each signing secret below."
             showon="stripe_enabled:1"
             />
         <field
@@ -124,6 +119,10 @@
             showon="stripe_enabled:1"
             />
     </fieldset>
+
+    <fieldset name="permissions" description="JCONFIG_PERMISSIONS_DESC" label="JCONFIG_PERMISSIONS_LABEL">
+        <field name="rules" type="rules" component="com_ra_treasurer" class="inputbox" filter="rules" validate="rules" label="JCONFIG_PERMISSIONS_LABEL" section="component" />
+	</fieldset>
 </config>
 <!--
 ########################################################################################
